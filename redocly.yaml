@@ -1,0 +1,8 @@
+# Lint configuration for `npm run lint`.
+extends:
+  - recommended
+rules:
+  # Known issue in the published specifications: schemas that combine `nullable: true` with an
+  # enum or a composition but no `type`. It is fixed in the API, not here, so it stays visible
+  # as a warning instead of failing the daily sync. Structural errors still fail.
+  nullable-type-sibling: warn

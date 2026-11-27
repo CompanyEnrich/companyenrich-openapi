@@ -1,0 +1,24 @@
+{
+  "name": "companyenrich-openapi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpenAPI specifications for the CompanyEnrich API",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "check": "node scripts/sync.mjs --check && npm test && npm run lint",
+    "test": "node --test scripts/guard.test.mjs",
+    "lint": "redocly lint v2.yaml v1.yaml",
+    "check:links": "node scripts/check-links.mjs"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.84.0"
+  }
+}

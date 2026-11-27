@@ -1,0 +1,41 @@
+name: Sync specifications
+
+# Downloads the published specifications and commits any change. The job needs no secrets:
+# both specifications are public, and the commit uses the workflow's own token.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      # Stops here, before any file changes, if the publication guard finds something.
+      - run: npm run sync
+      - run: npm run check
+      - name: Commit changes
+        run: |
+          if [ -z "$(git status --porcelain -- v1.json v1.yaml v2.json v2.yaml README.md)" ]; then
+            echo "The specifications have not changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add v1.json v1.yaml v2.json v2.yaml README.md
+          git commit -m "Sync specifications from api.companyenrich.com"
+          git push
+      - name: Check links to the API reference
+        run: npm run check:links
