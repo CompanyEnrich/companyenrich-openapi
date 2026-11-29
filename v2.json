@@ -4155,12 +4155,20 @@
           "employees": {
             "$ref": "#/components/schemas/NullableOfCompanyEmployees"
           },
+          "reportedEmployees": {
+            "$ref": "#/components/schemas/NullableOfCompanyEmployees2"
+          },
           "revenue": {
             "$ref": "#/components/schemas/NullableOfCompanyRevenue"
           },
           "industry": {
             "type": "string",
             "description": "The primary industry of the company",
+            "nullable": true
+          },
+          "reportedIndustry": {
+            "type": "string",
+            "description": "The industry named on the company's LinkedIn page, as LinkedIn labels it",
             "nullable": true
           },
           "industries": {
@@ -4276,12 +4284,20 @@
           "employees": {
             "$ref": "#/components/schemas/NullableOfCompanyEmployees"
           },
+          "reportedEmployees": {
+            "$ref": "#/components/schemas/NullableOfCompanyEmployees2"
+          },
           "revenue": {
             "$ref": "#/components/schemas/NullableOfCompanyRevenue"
           },
           "industry": {
             "type": "string",
             "description": "The primary industry of the company",
+            "nullable": true
+          },
+          "reportedIndustry": {
+            "type": "string",
+            "description": "The industry named on the company's LinkedIn page, as LinkedIn labels it",
             "nullable": true
           },
           "industries": {
@@ -9056,6 +9072,21 @@
           null
         ],
         "description": "The estimated employee count range",
+        "nullable": true
+      },
+      "NullableOfCompanyEmployees2": {
+        "enum": [
+          "1-10",
+          "11-50",
+          "51-200",
+          "201-500",
+          "501-1K",
+          "1K-5K",
+          "5K-10K",
+          "over-10K",
+          null
+        ],
+        "description": "The employee count range reported by external data providers",
         "nullable": true
       },
       "NullableOfCompanyRevenue": {

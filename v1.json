@@ -5676,6 +5676,11 @@
           "reported_employees": {
             "$ref": "#/components/schemas/NullableOfCompanyEmployees2"
           },
+          "reported_industry": {
+            "type": "string",
+            "description": "The industry named on the company's LinkedIn page.",
+            "nullable": true
+          },
           "revenue": {
             "$ref": "#/components/schemas/NullableOfCompanyRevenue"
           },
