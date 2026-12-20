@@ -66,7 +66,7 @@ Each endpoint links to its page in the API reference, which shows parameters, re
 
 ### V2
 
-35 operations. [`v2.yaml`](v2.yaml), [`v2.json`](v2.json), [API V2 reference](https://docs.companyenrich.com/api-reference/v2/overview).
+38 operations. [`v2.yaml`](v2.yaml), [`v2.json`](v2.json), [API V2 reference](https://docs.companyenrich.com/api-reference/v2/overview).
 
 | Endpoint | What it does | Group |
 | --- | --- | --- |
@@ -91,6 +91,9 @@ Each endpoint links to its page in the API reference, which shows parameters, re
 | `GET /v2/people/{personId}` | [Get a person by ID](https://docs.companyenrich.com/api-reference/v2/get-people-personid) | People / Enrichment |
 | `POST /v2/people/enrich` | [Enrich a person by email](https://docs.companyenrich.com/api-reference/v2/post-people-enrich) | People / Enrichment |
 | `GET /v2/people/{personId}/email` | [Find a person's work email](https://docs.companyenrich.com/api-reference/v2/get-people-personid-email) | People / Enrichment |
+| `POST /v2/job-postings/search` | [Search job postings](https://docs.companyenrich.com/api-reference/v2/post-job-postings-search) | Job Postings |
+| `POST /v2/job-postings/search/count` | [Count matching job postings](https://docs.companyenrich.com/api-reference/v2/post-job-postings-search-count) | Job Postings |
+| `GET /v2/job-postings/{id}` | [Get a job posting by ID](https://docs.companyenrich.com/api-reference/v2/get-job-postings-id) | Job Postings |
 | `GET /v2/batches` | [List batches](https://docs.companyenrich.com/api-reference/v2/get-batches) | Batches |
 | `GET /v2/batches/{id}` | [Get batch status](https://docs.companyenrich.com/api-reference/v2/get-batches-id) | Batches |
 | `POST /v2/batches/{id}/cancel` | [Cancel remaining batch requests](https://docs.companyenrich.com/api-reference/v2/post-batches-id-cancel) | Batches |

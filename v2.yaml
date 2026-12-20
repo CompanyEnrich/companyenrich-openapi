@@ -2,7 +2,7 @@ openapi: 3.0.4
 info:
   title: Company Enrich API v2
   description: |-
-    The Company Enrich API v2 provides programmatic access to company and person data for enrichment, search, and lead generation.
+    The Company Enrich API v2 provides programmatic access to company, person, and job posting data for enrichment, search, and lead generation.
 
     ## Key Features
 
@@ -11,6 +11,7 @@ info:
     - **Semantic and Lookalike Search** — Find companies using natural-language queries or similar company domains.
     - **People Enrichment** — Retrieve people by ID, identify people from their email address, and find work email addresses.
     - **People Search** — Search people by position, seniority, department, location, education, and company with cursor pagination, counts, and previews.
+    - **Job Postings** — Search and count job postings, retrieve a posting by ID, and expand the advertiser's company profile.
     - **Reference Data** — Look up industries, geographic data, keywords, technologies, and job titles.
 
     V2 intentionally excludes saved company lists, list-based exports, and filtering searches by saved-list IDs. These features are not planned for V2. They remain available in V1, which is open to accounts created before December 1, 2026.
@@ -2204,6 +2205,205 @@ paths:
                 $ref: "#/components/schemas/ProblemDetails"
         "402":
           description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Unprocessable Entity
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/HttpValidationProblemDetails"
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v2/job-postings/search:
+    post:
+      tags:
+        - Job Postings
+      summary: Search job postings
+      description: |-
+        A posting is a snapshot of an advertised vacancy. It may have closed since collection.
+
+        Search costs **1 credit per returned posting**. An empty page costs 1 credit.
+        The `company` expansion adds 1 credit per distinct company profile returned on this page.
+        The same company counts again on another page or request. Company summaries are included at no extra cost.
+
+        Send {} for all available observations, newest first. All filters apply to the same posting.
+        A single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.
+        Use `in`, `notIn` and, for tags, `all` for explicit rules. Missing attributes fail inclusions and survive exclusions.
+        A company match identifies the advertiser, which can be a recruiter.
+
+        Supply the same filters and the returned `nextCursor` for the next page. Cursors expire 24 hours after the first page.
+        Each page reads the current index and reevaluates company filters. Late imports and changes in matching advertisers can affect later pages.
+        Restart the search to see newer postings. At most 1,000 postings are accessible per search.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobPostingSearchRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobPostingSearchResponse"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "402":
+          description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Unprocessable Entity
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/HttpValidationProblemDetails"
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v2/job-postings/search/count:
+    post:
+      tags:
+        - Job Postings
+      summary: Count matching job postings
+      description: Count matching ads, including reposts with new IDs. Supply the search filters without pagination or expansions. This endpoint does not consume credits.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobPostingSearchQuery"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobPostingCountResponse"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "402":
+          description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "422":
+          description: Unprocessable Entity
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/HttpValidationProblemDetails"
+        "429":
+          description: Too Many Requests
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /v2/job-postings/{id}:
+    get:
+      tags:
+        - Job Postings
+      summary: Get a job posting by ID
+      description: |-
+        Returns the same posting as search. The vacancy may have closed since collection.
+
+        A lookup costs **1 credit** for a returned posting, plus 1 credit if `expand=company` returns the company profile.
+        Missing and ineligible postings return 404 without a charge.
+      parameters:
+        - name: id
+          in: path
+          description: The opaque posting ID returned by search
+          required: true
+          schema:
+            type: string
+        - name: expand
+          in: query
+          description: Supply company to include the matched company profile
+          schema:
+            type: array
+            items:
+              enum:
+                - company
+              type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobPostingResponse"
+        "400":
+          description: Bad Request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401":
+          description: Unauthorized
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "402":
+          description: Payment Required
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "404":
+          description: Not Found
           content:
             application/problem+json:
               schema:
@@ -5882,6 +6082,920 @@ components:
           nullable: true
       description: Company filters inferred from the description and applied together with the request company filters, in the company search filter format. Omitted when none were inferred.
       nullable: true
+    CompanySearchFilter4:
+      type: object
+      properties:
+        query:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Queries matching company names, keywords, or domain prefixes. A string or array matches any query. Inclusions use OR; exclusions remove matches. Each entry supports the existing text query syntax, up to 250 characters. A blank string is treated as no query; blank entries in arrays or matching rules are invalid.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        id:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+              format: uuid
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The company ids to match. A single value or array matches any provided id.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        domain:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The company domains to match. A single value or array matches any provided domain.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        keywords:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            The keywords to match. A single value or array requires every provided keyword.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        technologies:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            The technologies to match. A single value or array requires every provided technology.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        region:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The regions to match. A single value or array matches any provided region.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        country:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The countries to match. A single value or array matches any provided country.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        state:
+          oneOf:
+            - title: Single value
+              type: integer
+              description: Include results that match this value.
+              format: int32
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: integer
+                format: int32
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The state ids to match. A single value or array matches any provided id.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        city:
+          oneOf:
+            - title: Single value
+              type: integer
+              description: Include results that match this value.
+              format: int32
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: integer
+                format: int32
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The city ids to match. A single value or array matches any provided id.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        type:
+          oneOf:
+            - title: Single value
+              enum:
+                - private
+                - public
+                - self-employed
+                - self-owned
+                - partnership
+                - nonprofit
+                - educational
+                - government
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - private
+                  - public
+                  - self-employed
+                  - self-owned
+                  - partnership
+                  - nonprofit
+                  - educational
+                  - government
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - private
+                      - public
+                      - self-employed
+                      - self-owned
+                      - partnership
+                      - nonprofit
+                      - educational
+                      - government
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - private
+                      - public
+                      - self-employed
+                      - self-owned
+                      - partnership
+                      - nonprofit
+                      - educational
+                      - government
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The company types to match. A single value or array matches any provided type.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        employees:
+          oneOf:
+            - title: Single value
+              enum:
+                - 1-10
+                - 11-50
+                - 51-200
+                - 201-500
+                - 501-1K
+                - 1K-5K
+                - 5K-10K
+                - over-10K
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - 1-10
+                  - 11-50
+                  - 51-200
+                  - 201-500
+                  - 501-1K
+                  - 1K-5K
+                  - 5K-10K
+                  - over-10K
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - 1-10
+                      - 11-50
+                      - 51-200
+                      - 201-500
+                      - 501-1K
+                      - 1K-5K
+                      - 5K-10K
+                      - over-10K
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - 1-10
+                      - 11-50
+                      - 51-200
+                      - 201-500
+                      - 501-1K
+                      - 1K-5K
+                      - 5K-10K
+                      - over-10K
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The employee ranges to match. A single value or array matches any provided range.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        reportedEmployees:
+          oneOf:
+            - title: Single value
+              enum:
+                - 1-10
+                - 11-50
+                - 51-200
+                - 201-500
+                - 501-1K
+                - 1K-5K
+                - 5K-10K
+                - over-10K
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - 1-10
+                  - 11-50
+                  - 51-200
+                  - 201-500
+                  - 501-1K
+                  - 1K-5K
+                  - 5K-10K
+                  - over-10K
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - 1-10
+                      - 11-50
+                      - 51-200
+                      - 201-500
+                      - 501-1K
+                      - 1K-5K
+                      - 5K-10K
+                      - over-10K
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - 1-10
+                      - 11-50
+                      - 51-200
+                      - 201-500
+                      - 501-1K
+                      - 1K-5K
+                      - 5K-10K
+                      - over-10K
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The externally reported employee ranges to match. A single value or array matches any provided range.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        revenue:
+          oneOf:
+            - title: Single value
+              enum:
+                - under-1m
+                - 1m-10m
+                - 10m-50m
+                - 50m-100m
+                - 100m-200m
+                - 200m-1b
+                - over-1b
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - under-1m
+                  - 1m-10m
+                  - 10m-50m
+                  - 50m-100m
+                  - 100m-200m
+                  - 200m-1b
+                  - over-1b
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - under-1m
+                      - 1m-10m
+                      - 10m-50m
+                      - 50m-100m
+                      - 100m-200m
+                      - 200m-1b
+                      - over-1b
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - under-1m
+                      - 1m-10m
+                      - 10m-50m
+                      - 50m-100m
+                      - 100m-200m
+                      - 200m-1b
+                      - over-1b
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The revenue ranges to match. A single value or array matches any provided range.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        workforceGrowth:
+          $ref: "#/components/schemas/CompanyWorkforceGrowthV2Filter"
+        workforceSize:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyWorkforceSizeV2Filter"
+          description: The workforce headcount ranges of companies, by department
+          nullable: true
+        naicsCodes:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            The NAICS code strings to match, each containing 2 to 6 ASCII digits without a leading zero. Surrounding whitespace is ignored. A single value or array matches any provided code.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        categories:
+          oneOf:
+            - title: Single value
+              enum:
+                - b2b
+                - b2c
+                - b2g
+                - e-commerce
+                - media
+                - service-provider
+                - mobile
+                - saas
+                - local-business
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - b2b
+                  - b2c
+                  - b2g
+                  - e-commerce
+                  - media
+                  - service-provider
+                  - mobile
+                  - saas
+                  - local-business
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - b2b
+                      - b2c
+                      - b2g
+                      - e-commerce
+                      - media
+                      - service-provider
+                      - mobile
+                      - saas
+                      - local-business
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - b2b
+                      - b2c
+                      - b2g
+                      - e-commerce
+                      - media
+                      - service-provider
+                      - mobile
+                      - saas
+                      - local-business
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - b2b
+                      - b2c
+                      - b2g
+                      - e-commerce
+                      - media
+                      - service-provider
+                      - mobile
+                      - saas
+                      - local-business
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            The categories to match. A single value or array requires every provided category.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        foundedYear:
+          $ref: "#/components/schemas/YearRangeFilter"
+        fundingRounds:
+          oneOf:
+            - title: Single value
+              enum:
+                - seed
+                - debt_financing
+                - angel
+                - venture
+                - series_a
+                - series_b
+                - series_c
+                - series_d
+                - series_e
+                - series_f
+                - series_g
+                - series_h
+                - other
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - seed
+                  - debt_financing
+                  - angel
+                  - venture
+                  - series_a
+                  - series_b
+                  - series_c
+                  - series_d
+                  - series_e
+                  - series_f
+                  - series_g
+                  - series_h
+                  - other
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - seed
+                      - debt_financing
+                      - angel
+                      - venture
+                      - series_a
+                      - series_b
+                      - series_c
+                      - series_d
+                      - series_e
+                      - series_f
+                      - series_g
+                      - series_h
+                      - other
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - seed
+                      - debt_financing
+                      - angel
+                      - venture
+                      - series_a
+                      - series_b
+                      - series_c
+                      - series_d
+                      - series_e
+                      - series_f
+                      - series_g
+                      - series_h
+                      - other
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            The funding rounds to match. A single value or array matches any provided round.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        fundingAmount:
+          $ref: "#/components/schemas/AmountRangeFilter"
+        fundingYear:
+          $ref: "#/components/schemas/YearRangeFilter2"
+        require:
+          oneOf:
+            - title: Single value
+              enum:
+                - linkedin
+                - twitter
+                - facebook
+                - instagram
+                - angellist
+                - crunchbase
+                - youtube
+                - country
+                - city
+                - state
+                - revenue
+                - foundedYear
+                - anyFunding
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - linkedin
+                  - twitter
+                  - facebook
+                  - instagram
+                  - angellist
+                  - crunchbase
+                  - youtube
+                  - country
+                  - city
+                  - state
+                  - revenue
+                  - foundedYear
+                  - anyFunding
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - linkedin
+                      - twitter
+                      - facebook
+                      - instagram
+                      - angellist
+                      - crunchbase
+                      - youtube
+                      - country
+                      - city
+                      - state
+                      - revenue
+                      - foundedYear
+                      - anyFunding
+                    type: string
+                  description: Only match when every provided value matches the target
+              additionalProperties: false
+              description: Configure values that must all match.
+          description: |-
+            The features companies must have. A single value or array requires every provided feature.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+      description: Supply at least one supported company search condition. Omit the company object to search without this restriction.
     CompanySearchPreviewItemResponse:
       required:
         - id
@@ -6746,6 +7860,2087 @@ components:
           items:
             type: string
           description: NAICS code prefixes, represented as strings of two to six digits without leading zeros. Pass these values to company search filter.naicsCodes.
+    JobAdvertiserResponse:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Name displayed on the posting
+          nullable: true
+        linkedinId:
+          type: string
+          description: LinkedIn organization ID
+          nullable: true
+        linkedinHandle:
+          type: string
+          description: Normalized LinkedIn organization handle
+          nullable: true
+      description: Advertiser as reported by the source, which may be an agency
+      nullable: true
+    JobAmountRangeFilter:
+      type: object
+      properties:
+        min:
+          type: number
+          description: The minimum value (inclusive)
+          format: double
+          nullable: true
+        max:
+          type: number
+          description: The maximum value (inclusive)
+          format: double
+          nullable: true
+      additionalProperties: false
+      description: Inclusive range for the minimum required years of experience. Use `max` to find roles requiring at most that many years.
+      nullable: true
+    JobBasePayFilter:
+      type: object
+      properties:
+        currency:
+          type: string
+          description: Three-letter ISO 4217 currency code, such as USD
+          nullable: true
+        unit:
+          $ref: "#/components/schemas/NullableOfJobPayUnit2"
+        min:
+          type: number
+          description: The minimum value (inclusive)
+          format: double
+          nullable: true
+        max:
+          type: number
+          description: The maximum value (inclusive)
+          format: double
+          nullable: true
+      additionalProperties: false
+      description: Base pay as advertised. Specify both currency and unit when comparing amounts.
+      nullable: true
+    JobBasePayResponse:
+      type: object
+      properties:
+        min:
+          type: number
+          description: Lower end of the pay range
+          format: double
+          nullable: true
+        max:
+          type: number
+          description: Upper end of the pay range
+          format: double
+          nullable: true
+        currency:
+          type: string
+          description: Three-letter currency code
+          nullable: true
+        unit:
+          $ref: "#/components/schemas/NullableOfJobPayUnit"
+      description: Extracted base compensation in the stated currency and period
+      nullable: true
+    JobDateRangeOfDateOnly:
+      type: object
+      properties:
+        after:
+          type: string
+          description: Include values on or after this bound
+          format: date
+          nullable: true
+        before:
+          type: string
+          description: Include values on or before this bound
+          format: date
+          nullable: true
+      additionalProperties: false
+      description: Source publication dates in YYYY-MM-DD format, inclusive
+      nullable: true
+    JobDateRangeOfDateTimeOffset:
+      type: object
+      properties:
+        after:
+          type: string
+          description: Include values on or after this bound
+          format: date-time
+          nullable: true
+        before:
+          type: string
+          description: Include values on or before this bound
+          format: date-time
+          nullable: true
+      additionalProperties: false
+      description: When the collector first observed the posting, in UTC, inclusive. Postings may become searchable out of order.
+      nullable: true
+    JobLocationResponse:
+      type: object
+      properties:
+        address:
+          type: string
+          description: Location as written on the posting
+          nullable: true
+        country:
+          $ref: "#/components/schemas/PersonCountryResponse2"
+        state:
+          $ref: "#/components/schemas/PersonStateResponse2"
+        city:
+          $ref: "#/components/schemas/PersonCityResponse2"
+      description: Advertised location, which can differ from eligibility for remote work
+      nullable: true
+    JobPostingCompanyQuery:
+      required:
+        - filter
+      type: object
+      properties:
+        filter:
+          $ref: "#/components/schemas/CompanySearchFilter4"
+      additionalProperties: false
+      description: Limit postings to the 1,000 best-matching companies in a structured V2 company search
+      nullable: true
+    JobPostingCountResponse:
+      required:
+        - count
+        - total
+      type: object
+      properties:
+        count:
+          type: integer
+          description: Accessible postings, up to 1,000
+          format: int64
+        total:
+          type: integer
+          description: Matching postings before the 1,000-result limit
+          format: int64
+    JobPostingResponse:
+      required:
+        - id
+        - source
+        - sourceJobId
+        - title
+      type: object
+      properties:
+        id:
+          type: string
+          description: Opaque ID for lookups and deduplication
+        source:
+          type: string
+          description: Job board or publisher
+        sourceJobId:
+          type: string
+          description: Posting ID assigned by the source
+        title:
+          type: string
+          description: Original advertised title
+        url:
+          type: string
+          description: Original listing URL
+          nullable: true
+        postedDate:
+          type: string
+          description: Date of publication reported by the source
+          format: date
+          nullable: true
+        firstSeenAt:
+          type: string
+          description: Time our collector first observed the posting, in UTC. Processing may finish later.
+          format: date-time
+          nullable: true
+        advertiser:
+          $ref: "#/components/schemas/JobAdvertiserResponse"
+        company:
+          $ref: "#/components/schemas/PersonExperienceCompanyResponse2"
+        location:
+          $ref: "#/components/schemas/JobLocationResponse"
+        normalizedTitle:
+          type: string
+          description: Normalized English title
+          nullable: true
+        summary:
+          type: string
+          description: Generated English summary of the ad
+          nullable: true
+        language:
+          type: string
+          description: Two-letter language code of the original ad
+          nullable: true
+        department:
+          $ref: "#/components/schemas/NullableOfPersonDepartment3"
+        seniority:
+          $ref: "#/components/schemas/NullableOfPersonSeniority3"
+        schedule:
+          $ref: "#/components/schemas/NullableOfJobSchedule"
+        workArrangement:
+          $ref: "#/components/schemas/NullableOfJobWorkArrangement"
+        officeDaysPerWeek:
+          type: number
+          description: Days of office attendance per week
+          format: double
+          nullable: true
+        remoteEligibility:
+          type: string
+          description: Restrictions on where the candidate can work remotely
+          nullable: true
+        hoursPerWeek:
+          type: number
+          description: Weekly working hours
+          format: double
+          nullable: true
+        visaSponsorship:
+          $ref: "#/components/schemas/NullableOfJobVisaSponsorship"
+        minExperienceYears:
+          type: number
+          description: Minimum experience in years
+          format: double
+          nullable: true
+        educationLevel:
+          $ref: "#/components/schemas/NullableOfJobEducationLevel"
+        basePay:
+          $ref: "#/components/schemas/JobBasePayResponse"
+        technologies:
+          type: array
+          items:
+            type: string
+          description: Named technologies used or required in this role
+          nullable: true
+        keywords:
+          type: array
+          items:
+            type: string
+          description: Topics associated with the role
+          nullable: true
+        skills:
+          type: array
+          items:
+            type: string
+          description: Skills associated with the role
+          nullable: true
+        benefits:
+          type: array
+          items:
+            type: string
+          description: Benefits mentioned in the ad
+          nullable: true
+        responsibilities:
+          type: string
+          description: Summary of the duties of the role
+          nullable: true
+        requirements:
+          type: string
+          description: Summary of the candidate requirements
+          nullable: true
+    JobPostingSearchFilter:
+      type: object
+      properties:
+        id:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Posting IDs returned by job posting search
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        source:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Publication sources, such as `linkedin`
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        query:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Text queries across original and normalized titles, generated summaries, responsibilities, requirements, skills and keywords. Each query accepts up to 250 characters. The original description is not searched.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        title:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Phrases to match against the original title or normalized English title, up to 250 characters each
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        companyName:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Phrases to match against the advertiser name, up to 250 characters each
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        companyLinkedinHandle:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Advertiser LinkedIn handles or profile URLs
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        companyLinkedinId:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Advertiser LinkedIn company IDs, as strings
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        companyId:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+              format: uuid
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+                format: uuid
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            CompanyEnrich IDs of matched advertisers. Unresolved advertisers are kept by exclusions and skipped by inclusions.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        domain:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Domains of matched advertisers. Unresolved advertisers are kept by exclusions and skipped by inclusions.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        country:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Two-letter country codes of the advertised job location. Remote eligibility may differ.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        state:
+          oneOf:
+            - title: Single value
+              type: integer
+              description: Include results that match this value.
+              format: int32
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: integer
+                format: int32
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            State IDs of the advertised job location, as returned by the geo state search
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        city:
+          oneOf:
+            - title: Single value
+              type: integer
+              description: Include results that match this value.
+              format: int32
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: integer
+                format: int32
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: integer
+                    format: int32
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            City IDs of the advertised job location, as returned by the geo city search
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        postedDate:
+          $ref: "#/components/schemas/JobDateRangeOfDateOnly"
+        firstSeenAt:
+          $ref: "#/components/schemas/JobDateRangeOfDateTimeOffset"
+        department:
+          oneOf:
+            - title: Single value
+              enum:
+                - c-suite
+                - c-suite/executive
+                - c-suite/finance-executive
+                - c-suite/founder
+                - c-suite/human-resources-executive
+                - c-suite/information-technology-executive
+                - c-suite/legal-executive
+                - c-suite/marketing-executive
+                - c-suite/medical-health-executive
+                - c-suite/operations-executive
+                - c-suite/sales-executive
+                - product-management
+                - product-management/product-development
+                - product-management/product-management
+                - engineering-technical
+                - engineering-technical/artificial-intelligence-machine-learning
+                - engineering-technical/bioengineering
+                - engineering-technical/biometrics
+                - engineering-technical/business-intelligence
+                - engineering-technical/chemical-engineering
+                - engineering-technical/cloud-mobility
+                - engineering-technical/data-science
+                - engineering-technical/devops
+                - engineering-technical/digital-transformation
+                - engineering-technical/emerging-technology-innovation
+                - engineering-technical/engineering-technical
+                - engineering-technical/industrial-engineering
+                - engineering-technical/mechanic
+                - engineering-technical/mobile-development
+                - engineering-technical/project-management
+                - engineering-technical/research-development
+                - engineering-technical/scrum-master-agile-coach
+                - engineering-technical/software-development
+                - engineering-technical/support-technical-services
+                - engineering-technical/technician
+                - engineering-technical/technology-operations
+                - engineering-technical/test-quality-assurance
+                - engineering-technical/ui-ux
+                - engineering-technical/web-development
+                - design
+                - design/all-design
+                - design/product-ui-ux-design
+                - design/graphic-design
+                - education
+                - education/teacher
+                - education/principal
+                - education/superintendent
+                - education/professor
+                - finance
+                - finance/accounting
+                - finance/finance
+                - finance/financial-planning-analysis
+                - finance/financial-reporting
+                - finance/financial-strategy
+                - finance/financial-systems
+                - finance/internal-audit-control
+                - finance/investor-relations
+                - finance/mergers-acquisitions
+                - finance/real-estate-finance
+                - finance/financial-risk
+                - finance/shared-services
+                - finance/sourcing-procurement
+                - finance/tax
+                - finance/treasury
+                - human-resources
+                - human-resources/compensation-benefits
+                - human-resources/culture-diversity-inclusion
+                - human-resources/employee-labor-relations
+                - human-resources/health-safety
+                - human-resources/human-resource-information-system
+                - human-resources/human-resources
+                - human-resources/hr-business-partner
+                - human-resources/learning-development
+                - human-resources/organizational-development
+                - human-resources/recruiting-talent-acquisition
+                - human-resources/talent-management
+                - human-resources/workforce-management
+                - human-resources/people-operations
+                - information-technology
+                - information-technology/application-development
+                - information-technology/business-service-management-itsm
+                - information-technology/collaboration-web-app
+                - information-technology/data-center
+                - information-technology/data-warehouse
+                - information-technology/database-administration
+                - information-technology/ecommerce-development
+                - information-technology/enterprise-architecture
+                - information-technology/help-desk-desktop-services
+                - information-technology/hr-financial-erp-systems
+                - information-technology/information-security
+                - information-technology/information-technology
+                - information-technology/infrastructure
+                - information-technology/it-asset-management
+                - information-technology/it-audit-it-compliance
+                - information-technology/it-operations
+                - information-technology/it-procurement
+                - information-technology/it-strategy
+                - information-technology/it-training
+                - information-technology/networking
+                - information-technology/project-program-management
+                - information-technology/quality-assurance
+                - information-technology/retail-store-systems
+                - information-technology/servers
+                - information-technology/storage-disaster-recovery
+                - information-technology/telecommunications
+                - information-technology/virtualization
+                - legal
+                - legal/acquisitions
+                - legal/compliance
+                - legal/contracts
+                - legal/corporate-secretary
+                - legal/ediscovery
+                - legal/ethics
+                - legal/governance
+                - legal/governmental-affairs-regulatory-law
+                - legal/intellectual-property-patent
+                - legal/labor-employment
+                - legal/lawyer-attorney
+                - legal/legal
+                - legal/legal-counsel
+                - legal/legal-operations
+                - legal/litigation
+                - legal/privacy
+                - marketing
+                - marketing/advertising
+                - marketing/brand-management
+                - marketing/content-marketing
+                - marketing/customer-experience
+                - marketing/customer-marketing
+                - marketing/demand-generation
+                - marketing/digital-marketing
+                - marketing/ecommerce-marketing
+                - marketing/event-marketing
+                - marketing/field-marketing
+                - marketing/lead-generation
+                - marketing/marketing
+                - marketing/marketing-analytics-insights
+                - marketing/marketing-communications
+                - marketing/marketing-operations
+                - marketing/product-marketing
+                - marketing/public-relations
+                - marketing/search-engine-optimization-pay-per-click
+                - marketing/social-media-marketing
+                - marketing/strategic-communications
+                - marketing/technical-marketing
+                - medical-health
+                - medical-health/anesthesiology
+                - medical-health/chiropractics
+                - medical-health/clinical-systems
+                - medical-health/dentistry
+                - medical-health/dermatology
+                - medical-health/doctors-physicians
+                - medical-health/epidemiology
+                - medical-health/first-responder
+                - medical-health/infectious-disease
+                - medical-health/medical-administration
+                - medical-health/medical-education-training
+                - medical-health/medical-research
+                - medical-health/medicine
+                - medical-health/neurology
+                - medical-health/nursing
+                - medical-health/nutrition-dietetics
+                - medical-health/obstetrics-gynecology
+                - medical-health/oncology
+                - medical-health/opthalmology
+                - medical-health/optometry
+                - medical-health/orthopedics
+                - medical-health/pathology
+                - medical-health/pediatrics
+                - medical-health/pharmacy
+                - medical-health/physical-therapy
+                - medical-health/psychiatry
+                - medical-health/psychology
+                - medical-health/public-health
+                - medical-health/radiology
+                - medical-health/social-work
+                - operations
+                - operations/call-center
+                - operations/construction
+                - operations/corporate-strategy
+                - operations/customer-service-support
+                - operations/enterprise-resource-planning
+                - operations/facilities-management
+                - operations/leasing
+                - operations/logistics
+                - operations/office-operations
+                - operations/operations
+                - operations/physical-security
+                - operations/project-development
+                - operations/quality-management
+                - operations/real-estate
+                - operations/safety
+                - operations/store-operations
+                - operations/supply-chain
+                - sales
+                - sales/account-management
+                - sales/business-development
+                - sales/channel-sales
+                - sales/customer-retention-development
+                - sales/customer-success
+                - sales/field-outside-sales
+                - sales/inside-sales
+                - sales/partnerships
+                - sales/revenue-operations
+                - sales/sales
+                - sales/sales-enablement
+                - sales/sales-engineering
+                - sales/sales-operations
+                - sales/sales-training
+                - consulting
+                - consulting/consultant
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - c-suite
+                  - c-suite/executive
+                  - c-suite/finance-executive
+                  - c-suite/founder
+                  - c-suite/human-resources-executive
+                  - c-suite/information-technology-executive
+                  - c-suite/legal-executive
+                  - c-suite/marketing-executive
+                  - c-suite/medical-health-executive
+                  - c-suite/operations-executive
+                  - c-suite/sales-executive
+                  - product-management
+                  - product-management/product-development
+                  - product-management/product-management
+                  - engineering-technical
+                  - engineering-technical/artificial-intelligence-machine-learning
+                  - engineering-technical/bioengineering
+                  - engineering-technical/biometrics
+                  - engineering-technical/business-intelligence
+                  - engineering-technical/chemical-engineering
+                  - engineering-technical/cloud-mobility
+                  - engineering-technical/data-science
+                  - engineering-technical/devops
+                  - engineering-technical/digital-transformation
+                  - engineering-technical/emerging-technology-innovation
+                  - engineering-technical/engineering-technical
+                  - engineering-technical/industrial-engineering
+                  - engineering-technical/mechanic
+                  - engineering-technical/mobile-development
+                  - engineering-technical/project-management
+                  - engineering-technical/research-development
+                  - engineering-technical/scrum-master-agile-coach
+                  - engineering-technical/software-development
+                  - engineering-technical/support-technical-services
+                  - engineering-technical/technician
+                  - engineering-technical/technology-operations
+                  - engineering-technical/test-quality-assurance
+                  - engineering-technical/ui-ux
+                  - engineering-technical/web-development
+                  - design
+                  - design/all-design
+                  - design/product-ui-ux-design
+                  - design/graphic-design
+                  - education
+                  - education/teacher
+                  - education/principal
+                  - education/superintendent
+                  - education/professor
+                  - finance
+                  - finance/accounting
+                  - finance/finance
+                  - finance/financial-planning-analysis
+                  - finance/financial-reporting
+                  - finance/financial-strategy
+                  - finance/financial-systems
+                  - finance/internal-audit-control
+                  - finance/investor-relations
+                  - finance/mergers-acquisitions
+                  - finance/real-estate-finance
+                  - finance/financial-risk
+                  - finance/shared-services
+                  - finance/sourcing-procurement
+                  - finance/tax
+                  - finance/treasury
+                  - human-resources
+                  - human-resources/compensation-benefits
+                  - human-resources/culture-diversity-inclusion
+                  - human-resources/employee-labor-relations
+                  - human-resources/health-safety
+                  - human-resources/human-resource-information-system
+                  - human-resources/human-resources
+                  - human-resources/hr-business-partner
+                  - human-resources/learning-development
+                  - human-resources/organizational-development
+                  - human-resources/recruiting-talent-acquisition
+                  - human-resources/talent-management
+                  - human-resources/workforce-management
+                  - human-resources/people-operations
+                  - information-technology
+                  - information-technology/application-development
+                  - information-technology/business-service-management-itsm
+                  - information-technology/collaboration-web-app
+                  - information-technology/data-center
+                  - information-technology/data-warehouse
+                  - information-technology/database-administration
+                  - information-technology/ecommerce-development
+                  - information-technology/enterprise-architecture
+                  - information-technology/help-desk-desktop-services
+                  - information-technology/hr-financial-erp-systems
+                  - information-technology/information-security
+                  - information-technology/information-technology
+                  - information-technology/infrastructure
+                  - information-technology/it-asset-management
+                  - information-technology/it-audit-it-compliance
+                  - information-technology/it-operations
+                  - information-technology/it-procurement
+                  - information-technology/it-strategy
+                  - information-technology/it-training
+                  - information-technology/networking
+                  - information-technology/project-program-management
+                  - information-technology/quality-assurance
+                  - information-technology/retail-store-systems
+                  - information-technology/servers
+                  - information-technology/storage-disaster-recovery
+                  - information-technology/telecommunications
+                  - information-technology/virtualization
+                  - legal
+                  - legal/acquisitions
+                  - legal/compliance
+                  - legal/contracts
+                  - legal/corporate-secretary
+                  - legal/ediscovery
+                  - legal/ethics
+                  - legal/governance
+                  - legal/governmental-affairs-regulatory-law
+                  - legal/intellectual-property-patent
+                  - legal/labor-employment
+                  - legal/lawyer-attorney
+                  - legal/legal
+                  - legal/legal-counsel
+                  - legal/legal-operations
+                  - legal/litigation
+                  - legal/privacy
+                  - marketing
+                  - marketing/advertising
+                  - marketing/brand-management
+                  - marketing/content-marketing
+                  - marketing/customer-experience
+                  - marketing/customer-marketing
+                  - marketing/demand-generation
+                  - marketing/digital-marketing
+                  - marketing/ecommerce-marketing
+                  - marketing/event-marketing
+                  - marketing/field-marketing
+                  - marketing/lead-generation
+                  - marketing/marketing
+                  - marketing/marketing-analytics-insights
+                  - marketing/marketing-communications
+                  - marketing/marketing-operations
+                  - marketing/product-marketing
+                  - marketing/public-relations
+                  - marketing/search-engine-optimization-pay-per-click
+                  - marketing/social-media-marketing
+                  - marketing/strategic-communications
+                  - marketing/technical-marketing
+                  - medical-health
+                  - medical-health/anesthesiology
+                  - medical-health/chiropractics
+                  - medical-health/clinical-systems
+                  - medical-health/dentistry
+                  - medical-health/dermatology
+                  - medical-health/doctors-physicians
+                  - medical-health/epidemiology
+                  - medical-health/first-responder
+                  - medical-health/infectious-disease
+                  - medical-health/medical-administration
+                  - medical-health/medical-education-training
+                  - medical-health/medical-research
+                  - medical-health/medicine
+                  - medical-health/neurology
+                  - medical-health/nursing
+                  - medical-health/nutrition-dietetics
+                  - medical-health/obstetrics-gynecology
+                  - medical-health/oncology
+                  - medical-health/opthalmology
+                  - medical-health/optometry
+                  - medical-health/orthopedics
+                  - medical-health/pathology
+                  - medical-health/pediatrics
+                  - medical-health/pharmacy
+                  - medical-health/physical-therapy
+                  - medical-health/psychiatry
+                  - medical-health/psychology
+                  - medical-health/public-health
+                  - medical-health/radiology
+                  - medical-health/social-work
+                  - operations
+                  - operations/call-center
+                  - operations/construction
+                  - operations/corporate-strategy
+                  - operations/customer-service-support
+                  - operations/enterprise-resource-planning
+                  - operations/facilities-management
+                  - operations/leasing
+                  - operations/logistics
+                  - operations/office-operations
+                  - operations/operations
+                  - operations/physical-security
+                  - operations/project-development
+                  - operations/quality-management
+                  - operations/real-estate
+                  - operations/safety
+                  - operations/store-operations
+                  - operations/supply-chain
+                  - sales
+                  - sales/account-management
+                  - sales/business-development
+                  - sales/channel-sales
+                  - sales/customer-retention-development
+                  - sales/customer-success
+                  - sales/field-outside-sales
+                  - sales/inside-sales
+                  - sales/partnerships
+                  - sales/revenue-operations
+                  - sales/sales
+                  - sales/sales-enablement
+                  - sales/sales-engineering
+                  - sales/sales-operations
+                  - sales/sales-training
+                  - consulting
+                  - consulting/consultant
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - c-suite
+                      - c-suite/executive
+                      - c-suite/finance-executive
+                      - c-suite/founder
+                      - c-suite/human-resources-executive
+                      - c-suite/information-technology-executive
+                      - c-suite/legal-executive
+                      - c-suite/marketing-executive
+                      - c-suite/medical-health-executive
+                      - c-suite/operations-executive
+                      - c-suite/sales-executive
+                      - product-management
+                      - product-management/product-development
+                      - product-management/product-management
+                      - engineering-technical
+                      - engineering-technical/artificial-intelligence-machine-learning
+                      - engineering-technical/bioengineering
+                      - engineering-technical/biometrics
+                      - engineering-technical/business-intelligence
+                      - engineering-technical/chemical-engineering
+                      - engineering-technical/cloud-mobility
+                      - engineering-technical/data-science
+                      - engineering-technical/devops
+                      - engineering-technical/digital-transformation
+                      - engineering-technical/emerging-technology-innovation
+                      - engineering-technical/engineering-technical
+                      - engineering-technical/industrial-engineering
+                      - engineering-technical/mechanic
+                      - engineering-technical/mobile-development
+                      - engineering-technical/project-management
+                      - engineering-technical/research-development
+                      - engineering-technical/scrum-master-agile-coach
+                      - engineering-technical/software-development
+                      - engineering-technical/support-technical-services
+                      - engineering-technical/technician
+                      - engineering-technical/technology-operations
+                      - engineering-technical/test-quality-assurance
+                      - engineering-technical/ui-ux
+                      - engineering-technical/web-development
+                      - design
+                      - design/all-design
+                      - design/product-ui-ux-design
+                      - design/graphic-design
+                      - education
+                      - education/teacher
+                      - education/principal
+                      - education/superintendent
+                      - education/professor
+                      - finance
+                      - finance/accounting
+                      - finance/finance
+                      - finance/financial-planning-analysis
+                      - finance/financial-reporting
+                      - finance/financial-strategy
+                      - finance/financial-systems
+                      - finance/internal-audit-control
+                      - finance/investor-relations
+                      - finance/mergers-acquisitions
+                      - finance/real-estate-finance
+                      - finance/financial-risk
+                      - finance/shared-services
+                      - finance/sourcing-procurement
+                      - finance/tax
+                      - finance/treasury
+                      - human-resources
+                      - human-resources/compensation-benefits
+                      - human-resources/culture-diversity-inclusion
+                      - human-resources/employee-labor-relations
+                      - human-resources/health-safety
+                      - human-resources/human-resource-information-system
+                      - human-resources/human-resources
+                      - human-resources/hr-business-partner
+                      - human-resources/learning-development
+                      - human-resources/organizational-development
+                      - human-resources/recruiting-talent-acquisition
+                      - human-resources/talent-management
+                      - human-resources/workforce-management
+                      - human-resources/people-operations
+                      - information-technology
+                      - information-technology/application-development
+                      - information-technology/business-service-management-itsm
+                      - information-technology/collaboration-web-app
+                      - information-technology/data-center
+                      - information-technology/data-warehouse
+                      - information-technology/database-administration
+                      - information-technology/ecommerce-development
+                      - information-technology/enterprise-architecture
+                      - information-technology/help-desk-desktop-services
+                      - information-technology/hr-financial-erp-systems
+                      - information-technology/information-security
+                      - information-technology/information-technology
+                      - information-technology/infrastructure
+                      - information-technology/it-asset-management
+                      - information-technology/it-audit-it-compliance
+                      - information-technology/it-operations
+                      - information-technology/it-procurement
+                      - information-technology/it-strategy
+                      - information-technology/it-training
+                      - information-technology/networking
+                      - information-technology/project-program-management
+                      - information-technology/quality-assurance
+                      - information-technology/retail-store-systems
+                      - information-technology/servers
+                      - information-technology/storage-disaster-recovery
+                      - information-technology/telecommunications
+                      - information-technology/virtualization
+                      - legal
+                      - legal/acquisitions
+                      - legal/compliance
+                      - legal/contracts
+                      - legal/corporate-secretary
+                      - legal/ediscovery
+                      - legal/ethics
+                      - legal/governance
+                      - legal/governmental-affairs-regulatory-law
+                      - legal/intellectual-property-patent
+                      - legal/labor-employment
+                      - legal/lawyer-attorney
+                      - legal/legal
+                      - legal/legal-counsel
+                      - legal/legal-operations
+                      - legal/litigation
+                      - legal/privacy
+                      - marketing
+                      - marketing/advertising
+                      - marketing/brand-management
+                      - marketing/content-marketing
+                      - marketing/customer-experience
+                      - marketing/customer-marketing
+                      - marketing/demand-generation
+                      - marketing/digital-marketing
+                      - marketing/ecommerce-marketing
+                      - marketing/event-marketing
+                      - marketing/field-marketing
+                      - marketing/lead-generation
+                      - marketing/marketing
+                      - marketing/marketing-analytics-insights
+                      - marketing/marketing-communications
+                      - marketing/marketing-operations
+                      - marketing/product-marketing
+                      - marketing/public-relations
+                      - marketing/search-engine-optimization-pay-per-click
+                      - marketing/social-media-marketing
+                      - marketing/strategic-communications
+                      - marketing/technical-marketing
+                      - medical-health
+                      - medical-health/anesthesiology
+                      - medical-health/chiropractics
+                      - medical-health/clinical-systems
+                      - medical-health/dentistry
+                      - medical-health/dermatology
+                      - medical-health/doctors-physicians
+                      - medical-health/epidemiology
+                      - medical-health/first-responder
+                      - medical-health/infectious-disease
+                      - medical-health/medical-administration
+                      - medical-health/medical-education-training
+                      - medical-health/medical-research
+                      - medical-health/medicine
+                      - medical-health/neurology
+                      - medical-health/nursing
+                      - medical-health/nutrition-dietetics
+                      - medical-health/obstetrics-gynecology
+                      - medical-health/oncology
+                      - medical-health/opthalmology
+                      - medical-health/optometry
+                      - medical-health/orthopedics
+                      - medical-health/pathology
+                      - medical-health/pediatrics
+                      - medical-health/pharmacy
+                      - medical-health/physical-therapy
+                      - medical-health/psychiatry
+                      - medical-health/psychology
+                      - medical-health/public-health
+                      - medical-health/radiology
+                      - medical-health/social-work
+                      - operations
+                      - operations/call-center
+                      - operations/construction
+                      - operations/corporate-strategy
+                      - operations/customer-service-support
+                      - operations/enterprise-resource-planning
+                      - operations/facilities-management
+                      - operations/leasing
+                      - operations/logistics
+                      - operations/office-operations
+                      - operations/operations
+                      - operations/physical-security
+                      - operations/project-development
+                      - operations/quality-management
+                      - operations/real-estate
+                      - operations/safety
+                      - operations/store-operations
+                      - operations/supply-chain
+                      - sales
+                      - sales/account-management
+                      - sales/business-development
+                      - sales/channel-sales
+                      - sales/customer-retention-development
+                      - sales/customer-success
+                      - sales/field-outside-sales
+                      - sales/inside-sales
+                      - sales/partnerships
+                      - sales/revenue-operations
+                      - sales/sales
+                      - sales/sales-enablement
+                      - sales/sales-engineering
+                      - sales/sales-operations
+                      - sales/sales-training
+                      - consulting
+                      - consulting/consultant
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - c-suite
+                      - c-suite/executive
+                      - c-suite/finance-executive
+                      - c-suite/founder
+                      - c-suite/human-resources-executive
+                      - c-suite/information-technology-executive
+                      - c-suite/legal-executive
+                      - c-suite/marketing-executive
+                      - c-suite/medical-health-executive
+                      - c-suite/operations-executive
+                      - c-suite/sales-executive
+                      - product-management
+                      - product-management/product-development
+                      - product-management/product-management
+                      - engineering-technical
+                      - engineering-technical/artificial-intelligence-machine-learning
+                      - engineering-technical/bioengineering
+                      - engineering-technical/biometrics
+                      - engineering-technical/business-intelligence
+                      - engineering-technical/chemical-engineering
+                      - engineering-technical/cloud-mobility
+                      - engineering-technical/data-science
+                      - engineering-technical/devops
+                      - engineering-technical/digital-transformation
+                      - engineering-technical/emerging-technology-innovation
+                      - engineering-technical/engineering-technical
+                      - engineering-technical/industrial-engineering
+                      - engineering-technical/mechanic
+                      - engineering-technical/mobile-development
+                      - engineering-technical/project-management
+                      - engineering-technical/research-development
+                      - engineering-technical/scrum-master-agile-coach
+                      - engineering-technical/software-development
+                      - engineering-technical/support-technical-services
+                      - engineering-technical/technician
+                      - engineering-technical/technology-operations
+                      - engineering-technical/test-quality-assurance
+                      - engineering-technical/ui-ux
+                      - engineering-technical/web-development
+                      - design
+                      - design/all-design
+                      - design/product-ui-ux-design
+                      - design/graphic-design
+                      - education
+                      - education/teacher
+                      - education/principal
+                      - education/superintendent
+                      - education/professor
+                      - finance
+                      - finance/accounting
+                      - finance/finance
+                      - finance/financial-planning-analysis
+                      - finance/financial-reporting
+                      - finance/financial-strategy
+                      - finance/financial-systems
+                      - finance/internal-audit-control
+                      - finance/investor-relations
+                      - finance/mergers-acquisitions
+                      - finance/real-estate-finance
+                      - finance/financial-risk
+                      - finance/shared-services
+                      - finance/sourcing-procurement
+                      - finance/tax
+                      - finance/treasury
+                      - human-resources
+                      - human-resources/compensation-benefits
+                      - human-resources/culture-diversity-inclusion
+                      - human-resources/employee-labor-relations
+                      - human-resources/health-safety
+                      - human-resources/human-resource-information-system
+                      - human-resources/human-resources
+                      - human-resources/hr-business-partner
+                      - human-resources/learning-development
+                      - human-resources/organizational-development
+                      - human-resources/recruiting-talent-acquisition
+                      - human-resources/talent-management
+                      - human-resources/workforce-management
+                      - human-resources/people-operations
+                      - information-technology
+                      - information-technology/application-development
+                      - information-technology/business-service-management-itsm
+                      - information-technology/collaboration-web-app
+                      - information-technology/data-center
+                      - information-technology/data-warehouse
+                      - information-technology/database-administration
+                      - information-technology/ecommerce-development
+                      - information-technology/enterprise-architecture
+                      - information-technology/help-desk-desktop-services
+                      - information-technology/hr-financial-erp-systems
+                      - information-technology/information-security
+                      - information-technology/information-technology
+                      - information-technology/infrastructure
+                      - information-technology/it-asset-management
+                      - information-technology/it-audit-it-compliance
+                      - information-technology/it-operations
+                      - information-technology/it-procurement
+                      - information-technology/it-strategy
+                      - information-technology/it-training
+                      - information-technology/networking
+                      - information-technology/project-program-management
+                      - information-technology/quality-assurance
+                      - information-technology/retail-store-systems
+                      - information-technology/servers
+                      - information-technology/storage-disaster-recovery
+                      - information-technology/telecommunications
+                      - information-technology/virtualization
+                      - legal
+                      - legal/acquisitions
+                      - legal/compliance
+                      - legal/contracts
+                      - legal/corporate-secretary
+                      - legal/ediscovery
+                      - legal/ethics
+                      - legal/governance
+                      - legal/governmental-affairs-regulatory-law
+                      - legal/intellectual-property-patent
+                      - legal/labor-employment
+                      - legal/lawyer-attorney
+                      - legal/legal
+                      - legal/legal-counsel
+                      - legal/legal-operations
+                      - legal/litigation
+                      - legal/privacy
+                      - marketing
+                      - marketing/advertising
+                      - marketing/brand-management
+                      - marketing/content-marketing
+                      - marketing/customer-experience
+                      - marketing/customer-marketing
+                      - marketing/demand-generation
+                      - marketing/digital-marketing
+                      - marketing/ecommerce-marketing
+                      - marketing/event-marketing
+                      - marketing/field-marketing
+                      - marketing/lead-generation
+                      - marketing/marketing
+                      - marketing/marketing-analytics-insights
+                      - marketing/marketing-communications
+                      - marketing/marketing-operations
+                      - marketing/product-marketing
+                      - marketing/public-relations
+                      - marketing/search-engine-optimization-pay-per-click
+                      - marketing/social-media-marketing
+                      - marketing/strategic-communications
+                      - marketing/technical-marketing
+                      - medical-health
+                      - medical-health/anesthesiology
+                      - medical-health/chiropractics
+                      - medical-health/clinical-systems
+                      - medical-health/dentistry
+                      - medical-health/dermatology
+                      - medical-health/doctors-physicians
+                      - medical-health/epidemiology
+                      - medical-health/first-responder
+                      - medical-health/infectious-disease
+                      - medical-health/medical-administration
+                      - medical-health/medical-education-training
+                      - medical-health/medical-research
+                      - medical-health/medicine
+                      - medical-health/neurology
+                      - medical-health/nursing
+                      - medical-health/nutrition-dietetics
+                      - medical-health/obstetrics-gynecology
+                      - medical-health/oncology
+                      - medical-health/opthalmology
+                      - medical-health/optometry
+                      - medical-health/orthopedics
+                      - medical-health/pathology
+                      - medical-health/pediatrics
+                      - medical-health/pharmacy
+                      - medical-health/physical-therapy
+                      - medical-health/psychiatry
+                      - medical-health/psychology
+                      - medical-health/public-health
+                      - medical-health/radiology
+                      - medical-health/social-work
+                      - operations
+                      - operations/call-center
+                      - operations/construction
+                      - operations/corporate-strategy
+                      - operations/customer-service-support
+                      - operations/enterprise-resource-planning
+                      - operations/facilities-management
+                      - operations/leasing
+                      - operations/logistics
+                      - operations/office-operations
+                      - operations/operations
+                      - operations/physical-security
+                      - operations/project-development
+                      - operations/quality-management
+                      - operations/real-estate
+                      - operations/safety
+                      - operations/store-operations
+                      - operations/supply-chain
+                      - sales
+                      - sales/account-management
+                      - sales/business-development
+                      - sales/channel-sales
+                      - sales/customer-retention-development
+                      - sales/customer-success
+                      - sales/field-outside-sales
+                      - sales/inside-sales
+                      - sales/partnerships
+                      - sales/revenue-operations
+                      - sales/sales
+                      - sales/sales-enablement
+                      - sales/sales-engineering
+                      - sales/sales-operations
+                      - sales/sales-training
+                      - consulting
+                      - consulting/consultant
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Departments of the advertised role, including sub-departments
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        seniority:
+          oneOf:
+            - title: Single value
+              enum:
+                - owner
+                - founder
+                - c-suite
+                - partner
+                - vp
+                - head
+                - director
+                - manager
+                - senior
+                - entry
+                - intern
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - owner
+                  - founder
+                  - c-suite
+                  - partner
+                  - vp
+                  - head
+                  - director
+                  - manager
+                  - senior
+                  - entry
+                  - intern
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - owner
+                      - founder
+                      - c-suite
+                      - partner
+                      - vp
+                      - head
+                      - director
+                      - manager
+                      - senior
+                      - entry
+                      - intern
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - owner
+                      - founder
+                      - c-suite
+                      - partner
+                      - vp
+                      - head
+                      - director
+                      - manager
+                      - senior
+                      - entry
+                      - intern
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Seniority levels of the advertised role
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        workArrangement:
+          oneOf:
+            - title: Single value
+              enum:
+                - remote
+                - hybrid
+                - on-site
+                - conditional
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - remote
+                  - hybrid
+                  - on-site
+                  - conditional
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - remote
+                      - hybrid
+                      - on-site
+                      - conditional
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - remote
+                      - hybrid
+                      - on-site
+                      - conditional
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Work arrangements stated in the posting. Use a positive filter to exclude unknowns.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        schedule:
+          oneOf:
+            - title: Single value
+              enum:
+                - full-time
+                - part-time
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - full-time
+                  - part-time
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - full-time
+                      - part-time
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - full-time
+                      - part-time
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Work schedules stated in the posting
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        visaSponsorship:
+          oneOf:
+            - title: Single value
+              enum:
+                - "yes"
+                - "no"
+                - conditional
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - "yes"
+                  - "no"
+                  - conditional
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - "yes"
+                      - "no"
+                      - conditional
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - "yes"
+                      - "no"
+                      - conditional
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Work visa sponsorship policies. A posting without a stated policy matches none of the values.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        educationLevel:
+          oneOf:
+            - title: Single value
+              enum:
+                - secondary
+                - vocational
+                - associate
+                - bachelor
+                - master
+                - doctorate
+                - professional
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                enum:
+                  - secondary
+                  - vocational
+                  - associate
+                  - bachelor
+                  - master
+                  - doctorate
+                  - professional
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - secondary
+                      - vocational
+                      - associate
+                      - bachelor
+                      - master
+                      - doctorate
+                      - professional
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    enum:
+                      - secondary
+                      - vocational
+                      - associate
+                      - bachelor
+                      - master
+                      - doctorate
+                      - professional
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Minimum education levels stated in the posting
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        language:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Include results that match this value.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Include results that match at least one of these values.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+              additionalProperties: false
+              description: Configure values that may match or must be excluded.
+          description: |-
+            Two-letter ISO 639-1 codes of the original posting language
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        technologies:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            Technologies used or required by the role. An array requires every value. Use `in` to match any value. Recognized aliases such as AWS and Postgres match their canonical names.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        skills:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            Exact skill labels, ignoring case. An array requires every value. Use `in` to match any value.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        keywords:
+          oneOf:
+            - title: Single value
+              type: string
+              description: Only match when this value matches the target.
+            - title: Multiple values
+              minItems: 1
+              type: array
+              items:
+                type: string
+              description: Only match when every provided value matches the target.
+            - title: Advanced matching rules
+              minProperties: 1
+              type: object
+              properties:
+                in:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when the target value is one of the provided values
+                notIn:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Exclude results when the target value is one of the provided values
+                all:
+                  minItems: 1
+                  type: array
+                  items:
+                    type: string
+                  description: Only match when every provided value is present in the target collection
+              additionalProperties: false
+              description: Configure values that may match, must all match, or must be excluded.
+          description: |-
+            Exact keyword labels, ignoring case. An array requires every value. Use `in` to match any value.
+
+            Provide a single value, multiple values, or advanced matching rules.
+          nullable: true
+        minExperienceYears:
+          $ref: "#/components/schemas/JobAmountRangeFilter"
+        basePay:
+          $ref: "#/components/schemas/JobBasePayFilter"
+      additionalProperties: false
+      description: Conditions applied to the advertised role and its advertiser
+      nullable: true
+    JobPostingSearchQuery:
+      type: object
+      properties:
+        filter:
+          $ref: "#/components/schemas/JobPostingSearchFilter"
+        company:
+          $ref: "#/components/schemas/JobPostingCompanyQuery"
+      additionalProperties: false
+    JobPostingSearchRequest:
+      type: object
+      properties:
+        pageSize:
+          maximum: 100
+          minimum: 1
+          type: integer
+          description: Maximum number of postings per page, default 10
+          format: int32
+        cursor:
+          maxLength: 8192
+          type: string
+          description: Opaque continuation from the previous page. Omit on the first page.
+          nullable: true
+        expand:
+          type: array
+          items:
+            enum:
+              - company
+            type: string
+          description: Request company to include the matched advertiser's standard profile
+          nullable: true
+        filter:
+          $ref: "#/components/schemas/JobPostingSearchFilter"
+        company:
+          $ref: "#/components/schemas/JobPostingCompanyQuery"
+      additionalProperties: false
+    JobPostingSearchResponse:
+      required:
+        - items
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobPostingResponse"
+          description: Postings on this page
+        nextCursor:
+          type: string
+          description: Continuation token, omitted on the last accessible page
+          nullable: true
     JsonElement:
       description: The V2 company, as returned by `POST /v2/companies/search`.
     JsonElement2:
@@ -6848,6 +10043,62 @@ components:
         - y2
         - null
       description: The period to measure workforce growth over.
+      nullable: true
+    NullableOfJobEducationLevel:
+      enum:
+        - secondary
+        - vocational
+        - associate
+        - bachelor
+        - master
+        - doctorate
+        - professional
+        - null
+      description: Education level for the role
+      nullable: true
+    NullableOfJobPayUnit:
+      enum:
+        - hour
+        - day
+        - week
+        - month
+        - year
+        - null
+      description: Pay period
+      nullable: true
+    NullableOfJobPayUnit2:
+      enum:
+        - hour
+        - day
+        - week
+        - month
+        - year
+        - null
+      description: Period the amount covers
+      nullable: true
+    NullableOfJobSchedule:
+      enum:
+        - full-time
+        - part-time
+        - null
+      description: Working schedule
+      nullable: true
+    NullableOfJobVisaSponsorship:
+      enum:
+        - "yes"
+        - "no"
+        - conditional
+        - null
+      description: Visa sponsorship policy. Omitted if unknown.
+      nullable: true
+    NullableOfJobWorkArrangement:
+      enum:
+        - remote
+        - hybrid
+        - on-site
+        - conditional
+        - null
+      description: Workplace arrangement supported by the posting
       nullable: true
     NullableOfJsonElement:
       description: The enriched V2 company, when the request succeeded.
@@ -7290,6 +10541,222 @@ components:
         - null
       description: The department associated with the experience
       nullable: true
+    NullableOfPersonDepartment3:
+      enum:
+        - c-suite
+        - c-suite/executive
+        - c-suite/finance-executive
+        - c-suite/founder
+        - c-suite/human-resources-executive
+        - c-suite/information-technology-executive
+        - c-suite/legal-executive
+        - c-suite/marketing-executive
+        - c-suite/medical-health-executive
+        - c-suite/operations-executive
+        - c-suite/sales-executive
+        - product-management
+        - product-management/product-development
+        - product-management/product-management
+        - engineering-technical
+        - engineering-technical/artificial-intelligence-machine-learning
+        - engineering-technical/bioengineering
+        - engineering-technical/biometrics
+        - engineering-technical/business-intelligence
+        - engineering-technical/chemical-engineering
+        - engineering-technical/cloud-mobility
+        - engineering-technical/data-science
+        - engineering-technical/devops
+        - engineering-technical/digital-transformation
+        - engineering-technical/emerging-technology-innovation
+        - engineering-technical/engineering-technical
+        - engineering-technical/industrial-engineering
+        - engineering-technical/mechanic
+        - engineering-technical/mobile-development
+        - engineering-technical/project-management
+        - engineering-technical/research-development
+        - engineering-technical/scrum-master-agile-coach
+        - engineering-technical/software-development
+        - engineering-technical/support-technical-services
+        - engineering-technical/technician
+        - engineering-technical/technology-operations
+        - engineering-technical/test-quality-assurance
+        - engineering-technical/ui-ux
+        - engineering-technical/web-development
+        - design
+        - design/all-design
+        - design/product-ui-ux-design
+        - design/graphic-design
+        - education
+        - education/teacher
+        - education/principal
+        - education/superintendent
+        - education/professor
+        - finance
+        - finance/accounting
+        - finance/finance
+        - finance/financial-planning-analysis
+        - finance/financial-reporting
+        - finance/financial-strategy
+        - finance/financial-systems
+        - finance/internal-audit-control
+        - finance/investor-relations
+        - finance/mergers-acquisitions
+        - finance/real-estate-finance
+        - finance/financial-risk
+        - finance/shared-services
+        - finance/sourcing-procurement
+        - finance/tax
+        - finance/treasury
+        - human-resources
+        - human-resources/compensation-benefits
+        - human-resources/culture-diversity-inclusion
+        - human-resources/employee-labor-relations
+        - human-resources/health-safety
+        - human-resources/human-resource-information-system
+        - human-resources/human-resources
+        - human-resources/hr-business-partner
+        - human-resources/learning-development
+        - human-resources/organizational-development
+        - human-resources/recruiting-talent-acquisition
+        - human-resources/talent-management
+        - human-resources/workforce-management
+        - human-resources/people-operations
+        - information-technology
+        - information-technology/application-development
+        - information-technology/business-service-management-itsm
+        - information-technology/collaboration-web-app
+        - information-technology/data-center
+        - information-technology/data-warehouse
+        - information-technology/database-administration
+        - information-technology/ecommerce-development
+        - information-technology/enterprise-architecture
+        - information-technology/help-desk-desktop-services
+        - information-technology/hr-financial-erp-systems
+        - information-technology/information-security
+        - information-technology/information-technology
+        - information-technology/infrastructure
+        - information-technology/it-asset-management
+        - information-technology/it-audit-it-compliance
+        - information-technology/it-operations
+        - information-technology/it-procurement
+        - information-technology/it-strategy
+        - information-technology/it-training
+        - information-technology/networking
+        - information-technology/project-program-management
+        - information-technology/quality-assurance
+        - information-technology/retail-store-systems
+        - information-technology/servers
+        - information-technology/storage-disaster-recovery
+        - information-technology/telecommunications
+        - information-technology/virtualization
+        - legal
+        - legal/acquisitions
+        - legal/compliance
+        - legal/contracts
+        - legal/corporate-secretary
+        - legal/ediscovery
+        - legal/ethics
+        - legal/governance
+        - legal/governmental-affairs-regulatory-law
+        - legal/intellectual-property-patent
+        - legal/labor-employment
+        - legal/lawyer-attorney
+        - legal/legal
+        - legal/legal-counsel
+        - legal/legal-operations
+        - legal/litigation
+        - legal/privacy
+        - marketing
+        - marketing/advertising
+        - marketing/brand-management
+        - marketing/content-marketing
+        - marketing/customer-experience
+        - marketing/customer-marketing
+        - marketing/demand-generation
+        - marketing/digital-marketing
+        - marketing/ecommerce-marketing
+        - marketing/event-marketing
+        - marketing/field-marketing
+        - marketing/lead-generation
+        - marketing/marketing
+        - marketing/marketing-analytics-insights
+        - marketing/marketing-communications
+        - marketing/marketing-operations
+        - marketing/product-marketing
+        - marketing/public-relations
+        - marketing/search-engine-optimization-pay-per-click
+        - marketing/social-media-marketing
+        - marketing/strategic-communications
+        - marketing/technical-marketing
+        - medical-health
+        - medical-health/anesthesiology
+        - medical-health/chiropractics
+        - medical-health/clinical-systems
+        - medical-health/dentistry
+        - medical-health/dermatology
+        - medical-health/doctors-physicians
+        - medical-health/epidemiology
+        - medical-health/first-responder
+        - medical-health/infectious-disease
+        - medical-health/medical-administration
+        - medical-health/medical-education-training
+        - medical-health/medical-research
+        - medical-health/medicine
+        - medical-health/neurology
+        - medical-health/nursing
+        - medical-health/nutrition-dietetics
+        - medical-health/obstetrics-gynecology
+        - medical-health/oncology
+        - medical-health/opthalmology
+        - medical-health/optometry
+        - medical-health/orthopedics
+        - medical-health/pathology
+        - medical-health/pediatrics
+        - medical-health/pharmacy
+        - medical-health/physical-therapy
+        - medical-health/psychiatry
+        - medical-health/psychology
+        - medical-health/public-health
+        - medical-health/radiology
+        - medical-health/social-work
+        - operations
+        - operations/call-center
+        - operations/construction
+        - operations/corporate-strategy
+        - operations/customer-service-support
+        - operations/enterprise-resource-planning
+        - operations/facilities-management
+        - operations/leasing
+        - operations/logistics
+        - operations/office-operations
+        - operations/operations
+        - operations/physical-security
+        - operations/project-development
+        - operations/quality-management
+        - operations/real-estate
+        - operations/safety
+        - operations/store-operations
+        - operations/supply-chain
+        - sales
+        - sales/account-management
+        - sales/business-development
+        - sales/channel-sales
+        - sales/customer-retention-development
+        - sales/customer-success
+        - sales/field-outside-sales
+        - sales/inside-sales
+        - sales/partnerships
+        - sales/revenue-operations
+        - sales/sales
+        - sales/sales-enablement
+        - sales/sales-engineering
+        - sales/sales-operations
+        - sales/sales-training
+        - consulting
+        - consulting/consultant
+        - null
+      description: Department inferred from the role and responsibilities
+      nullable: true
     NullableOfPersonEmailCertainty:
       enum:
         - unknown
@@ -7331,6 +10798,22 @@ components:
         - null
       description: The seniority level associated with the experience
       nullable: true
+    NullableOfPersonSeniority3:
+      enum:
+        - owner
+        - founder
+        - c-suite
+        - partner
+        - vp
+        - head
+        - director
+        - manager
+        - senior
+        - entry
+        - intern
+        - null
+      description: Seniority inferred from the role
+      nullable: true
     PersonCityResponse:
       required:
         - id
@@ -7345,6 +10828,21 @@ components:
           type: string
           description: The city name
       description: The city where the person is located. Present once the reported location has been resolved to a city.
+      nullable: true
+    PersonCityResponse2:
+      required:
+        - id
+        - name
+      type: object
+      properties:
+        id:
+          type: integer
+          description: The CompanyEnrich city ID
+          format: int32
+        name:
+          type: string
+          description: The city name
+      description: City when resolved
       nullable: true
     PersonCompanyResponse:
       required:
@@ -7386,6 +10884,20 @@ components:
           type: string
           description: The country name
       description: The country where the person is located
+      nullable: true
+    PersonCountryResponse2:
+      required:
+        - code
+        - name
+      type: object
+      properties:
+        code:
+          type: string
+          description: The ISO 3166-1 alpha-2 country code
+        name:
+          type: string
+          description: The country name
+      description: Advertised country
       nullable: true
     PersonEducationResponse:
       required:
@@ -7611,6 +11123,77 @@ components:
           description: The company's primary industry
           nullable: true
       description: The matched company associated with the experience. Includes the standard company profile when `company` is requested in `expand` and the company is available.
+      nullable: true
+    PersonExperienceCompanyResponse2:
+      required:
+        - id
+      type: object
+      properties:
+        legalName:
+          type: string
+          description: The legal name of the company
+          nullable: true
+        website:
+          type: string
+          description: The company website URL
+          nullable: true
+        description:
+          type: string
+          description: The company description
+          nullable: true
+        type:
+          $ref: "#/components/schemas/NullableOfCompanyType"
+        foundedYear:
+          type: integer
+          description: The year the company was founded
+          format: int32
+          nullable: true
+        employees:
+          $ref: "#/components/schemas/NullableOfCompanyEmployees"
+        revenue:
+          $ref: "#/components/schemas/NullableOfCompanyRevenue"
+        industries:
+          type: array
+          items:
+            type: string
+          description: The industries associated with the company
+          nullable: true
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompanyCategory"
+          description: The categories associated with the company, from most to least specific
+          nullable: true
+        location:
+          $ref: "#/components/schemas/CompanyLocationResponse"
+        socials:
+          $ref: "#/components/schemas/CompanySocialsResponse"
+        updatedAt:
+          type: string
+          description: When the company data was last updated
+          format: date-time
+          nullable: true
+        id:
+          type: string
+          description: The CompanyEnrich ID of the company
+          format: uuid
+        name:
+          type: string
+          description: The company name
+          nullable: true
+        domain:
+          type: string
+          description: The primary company domain
+          nullable: true
+        logoUrl:
+          type: string
+          description: The company logo URL
+          nullable: true
+        industry:
+          type: string
+          description: The company's primary industry
+          nullable: true
+      description: Matched CompanyEnrich advertiser. Request company in expand for the standard company profile.
       nullable: true
     PersonExperienceResponse:
       required:
@@ -11650,6 +15233,25 @@ components:
           nullable: true
       description: The state or province where the person is located. Present once the reported location has been resolved to a state.
       nullable: true
+    PersonStateResponse2:
+      required:
+        - id
+        - name
+      type: object
+      properties:
+        id:
+          type: integer
+          description: The CompanyEnrich state ID
+          format: int32
+        name:
+          type: string
+          description: The state or province name
+        code:
+          type: string
+          description: The ISO 3166-2 subdivision code
+          nullable: true
+      description: State or province when resolved
+      nullable: true
     ProblemDetails:
       type: object
       properties:
@@ -11761,6 +15363,8 @@ tags:
     description: Export a people search in the background and download the results.
   - name: People / Enrichment
     description: Resolve work email addresses for individual people in realtime or background jobs.
+  - name: Job Postings
+    description: Search, count and retrieve job postings and identify their advertisers.
   - name: Batches
     description: Endpoints for listing, monitoring, cancelling, and downloading the batches created by bulk enrichments and search exports.
   - name: Geo
