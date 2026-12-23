@@ -2233,12 +2233,16 @@ paths:
         The `company` expansion adds 1 credit per distinct company profile returned on this page.
         The same company counts again on another page or request. Company summaries are included at no extra cost.
 
-        Send {} for all available observations, newest first. All filters apply to the same posting.
+        Send {} for all available observations in the default `recommended` order. Job details, a matched
+        advertiser and the advertiser's PageRank give a posting up to one hour of preference at import.
+        Unranked postings follow all ranked postings, newest first. Use `sort: "newest"` for strict chronological
+        order by first observation.
+        All filters apply to the same posting.
         A single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.
         Use `in`, `notIn` and, for tags, `all` for explicit rules. Missing attributes fail inclusions and survive exclusions.
         A company match identifies the advertiser, which can be a recruiter.
 
-        Supply the same filters and the returned `nextCursor` for the next page. Cursors expire 24 hours after the first page.
+        Supply the same filters, sort and returned `nextCursor` for the next page. Cursors expire 24 hours after the first page.
         Each page reads the current index and reevaluates company filters. Late imports and changes in matching advertisers can affect later pages.
         Restart the search to see newer postings. At most 1,000 postings are accessible per search.
       requestBody:
@@ -7108,6 +7112,7 @@ components:
     CompanySearchV2Response:
       required:
         - items
+        - count
       type: object
       properties:
         items:
@@ -7115,6 +7120,10 @@ components:
           items:
             $ref: "#/components/schemas/CompanyResponse"
           description: The companies returned for this page
+        count:
+          type: integer
+          description: The number of matching companies accessible across all pages under the current plan
+          format: int32
         nextCursor:
           type: string
           description: An opaque cursor for the next page. Omitted when there are no more results.
@@ -8010,27 +8019,15 @@ components:
     JobPostingResponse:
       required:
         - id
-        - source
-        - sourceJobId
         - title
       type: object
       properties:
         id:
           type: string
           description: Opaque ID for lookups and deduplication
-        source:
-          type: string
-          description: Job board or publisher
-        sourceJobId:
-          type: string
-          description: Posting ID assigned by the source
         title:
           type: string
           description: Original advertised title
-        url:
-          type: string
-          description: Original listing URL
-          nullable: true
         postedDate:
           type: string
           description: Date of publication reported by the source
@@ -8044,7 +8041,82 @@ components:
         advertiser:
           $ref: "#/components/schemas/JobAdvertiserResponse"
         company:
-          $ref: "#/components/schemas/PersonExperienceCompanyResponse2"
+          required:
+            - id
+          type: object
+          properties:
+            id:
+              type: string
+              description: The CompanyEnrich ID of the company
+              format: uuid
+            name:
+              type: string
+              description: The company name
+              nullable: true
+            legalName:
+              type: string
+              description: The legal name of the company
+              nullable: true
+            domain:
+              type: string
+              description: The primary domain of the company
+              nullable: true
+            website:
+              type: string
+              description: The company website URL
+              nullable: true
+            logoUrl:
+              type: string
+              description: The company logo URL
+              nullable: true
+            description:
+              type: string
+              description: The company description
+              nullable: true
+            type:
+              $ref: "#/components/schemas/NullableOfCompanyType"
+            foundedYear:
+              type: integer
+              description: The year the company was founded
+              format: int32
+              nullable: true
+            employees:
+              $ref: "#/components/schemas/NullableOfCompanyEmployees"
+            reportedEmployees:
+              $ref: "#/components/schemas/NullableOfCompanyEmployees2"
+            revenue:
+              $ref: "#/components/schemas/NullableOfCompanyRevenue"
+            industry:
+              type: string
+              description: The primary industry of the company
+              nullable: true
+            reportedIndustry:
+              type: string
+              description: The industry named on the company's LinkedIn page, as LinkedIn labels it
+              nullable: true
+            industries:
+              type: array
+              items:
+                type: string
+              description: The industries associated with the company
+              nullable: true
+            categories:
+              type: array
+              items:
+                $ref: "#/components/schemas/CompanyCategory"
+              description: The categories associated with the company, from most to least specific
+              nullable: true
+            location:
+              $ref: "#/components/schemas/CompanyLocationResponse"
+            socials:
+              $ref: "#/components/schemas/CompanySocialsResponse"
+            updatedAt:
+              type: string
+              description: When the company data was last updated
+              format: date-time
+              nullable: true
+          description: Matched CompanyEnrich advertiser. Request company in expand for the standard company profile.
+          nullable: true
         location:
           $ref: "#/components/schemas/JobLocationResponse"
         normalizedTitle:
@@ -8294,112 +8366,6 @@ components:
               description: Configure values that may match or must be excluded.
           description: |-
             Phrases to match against the advertiser name, up to 250 characters each
-
-            Provide a single value, multiple values, or advanced matching rules.
-          nullable: true
-        companyLinkedinHandle:
-          oneOf:
-            - title: Single value
-              type: string
-              description: Include results that match this value.
-            - title: Multiple values
-              minItems: 1
-              type: array
-              items:
-                type: string
-              description: Include results that match at least one of these values.
-            - title: Advanced matching rules
-              minProperties: 1
-              type: object
-              properties:
-                in:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                  description: Only match when the target value is one of the provided values
-                notIn:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                  description: Exclude results when the target value is one of the provided values
-              additionalProperties: false
-              description: Configure values that may match or must be excluded.
-          description: |-
-            Advertiser LinkedIn handles or profile URLs
-
-            Provide a single value, multiple values, or advanced matching rules.
-          nullable: true
-        companyLinkedinId:
-          oneOf:
-            - title: Single value
-              type: string
-              description: Include results that match this value.
-            - title: Multiple values
-              minItems: 1
-              type: array
-              items:
-                type: string
-              description: Include results that match at least one of these values.
-            - title: Advanced matching rules
-              minProperties: 1
-              type: object
-              properties:
-                in:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                  description: Only match when the target value is one of the provided values
-                notIn:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                  description: Exclude results when the target value is one of the provided values
-              additionalProperties: false
-              description: Configure values that may match or must be excluded.
-          description: |-
-            Advertiser LinkedIn company IDs, as strings
-
-            Provide a single value, multiple values, or advanced matching rules.
-          nullable: true
-        companyId:
-          oneOf:
-            - title: Single value
-              type: string
-              description: Include results that match this value.
-              format: uuid
-            - title: Multiple values
-              minItems: 1
-              type: array
-              items:
-                type: string
-                format: uuid
-              description: Include results that match at least one of these values.
-            - title: Advanced matching rules
-              minProperties: 1
-              type: object
-              properties:
-                in:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-                  description: Only match when the target value is one of the provided values
-                notIn:
-                  minItems: 1
-                  type: array
-                  items:
-                    type: string
-                    format: uuid
-                  description: Exclude results when the target value is one of the provided values
-              additionalProperties: false
-              description: Configure values that may match or must be excluded.
-          description: |-
-            CompanyEnrich IDs of matched advertisers. Unresolved advertisers are kept by exclusions and skipped by inclusions.
 
             Provide a single value, multiple values, or advanced matching rules.
           nullable: true
@@ -9903,6 +9869,8 @@ components:
     JobPostingSearchRequest:
       type: object
       properties:
+        sort:
+          $ref: "#/components/schemas/JobPostingSort"
         pageSize:
           maximum: 100
           minimum: 1
@@ -9941,6 +9909,12 @@ components:
           type: string
           description: Continuation token, omitted on the last accessible page
           nullable: true
+    JobPostingSort:
+      enum:
+        - newest
+        - recommended
+      description: Use `recommended` (default) to boost more complete postings and matched advertisers or `newest` to sort strictly by first observation.
+      default: recommended
     JsonElement:
       description: The V2 company, as returned by `POST /v2/companies/search`.
     JsonElement2:
@@ -10844,33 +10818,6 @@ components:
           description: The city name
       description: City when resolved
       nullable: true
-    PersonCompanyResponse:
-      required:
-        - id
-      type: object
-      properties:
-        id:
-          type: string
-          description: The CompanyEnrich ID of the company
-          format: uuid
-        name:
-          type: string
-          description: The company name
-          nullable: true
-        domain:
-          type: string
-          description: The primary company domain
-          nullable: true
-        logoUrl:
-          type: string
-          description: The company logo URL
-          nullable: true
-        industry:
-          type: string
-          description: The company's primary industry
-          nullable: true
-      description: The matched educational institution
-      nullable: true
     PersonCountryResponse:
       required:
         - code
@@ -10908,7 +10855,32 @@ components:
           type: string
           description: The name of the educational institution
         institution:
-          $ref: "#/components/schemas/PersonCompanyResponse"
+          required:
+            - id
+          type: object
+          properties:
+            id:
+              type: string
+              description: The CompanyEnrich ID of the company
+              format: uuid
+            name:
+              type: string
+              description: The company name
+              nullable: true
+            domain:
+              type: string
+              description: The primary domain of the company
+              nullable: true
+            logoUrl:
+              type: string
+              description: The company logo URL
+              nullable: true
+            industry:
+              type: string
+              description: The primary industry of the company
+              nullable: true
+          description: The matched educational institution
+          nullable: true
         socialHandle:
           type: string
           description: The social media handle of the educational institution
@@ -11053,148 +11025,6 @@ components:
             - `education`: 1 credit per returned person.
             - `company`: 1 credit per unique company successfully expanded across the returned current and past experiences. Includes the standard company profile; separately priced company expansions are not included. Unavailable companies retain their summary without an expansion charge. Search charges each company once per response page. Limited to 500 unique available companies per request; exceeding the limit returns `400` without charging credits. Reduce `pageSize` for searches or remove `company` from `expand`.
           nullable: true
-    PersonExperienceCompanyResponse:
-      required:
-        - id
-      type: object
-      properties:
-        legalName:
-          type: string
-          description: The legal name of the company
-          nullable: true
-        website:
-          type: string
-          description: The company website URL
-          nullable: true
-        description:
-          type: string
-          description: The company description
-          nullable: true
-        type:
-          $ref: "#/components/schemas/NullableOfCompanyType"
-        foundedYear:
-          type: integer
-          description: The year the company was founded
-          format: int32
-          nullable: true
-        employees:
-          $ref: "#/components/schemas/NullableOfCompanyEmployees"
-        revenue:
-          $ref: "#/components/schemas/NullableOfCompanyRevenue"
-        industries:
-          type: array
-          items:
-            type: string
-          description: The industries associated with the company
-          nullable: true
-        categories:
-          type: array
-          items:
-            $ref: "#/components/schemas/CompanyCategory"
-          description: The categories associated with the company, from most to least specific
-          nullable: true
-        location:
-          $ref: "#/components/schemas/CompanyLocationResponse"
-        socials:
-          $ref: "#/components/schemas/CompanySocialsResponse"
-        updatedAt:
-          type: string
-          description: When the company data was last updated
-          format: date-time
-          nullable: true
-        id:
-          type: string
-          description: The CompanyEnrich ID of the company
-          format: uuid
-        name:
-          type: string
-          description: The company name
-          nullable: true
-        domain:
-          type: string
-          description: The primary company domain
-          nullable: true
-        logoUrl:
-          type: string
-          description: The company logo URL
-          nullable: true
-        industry:
-          type: string
-          description: The company's primary industry
-          nullable: true
-      description: The matched company associated with the experience. Includes the standard company profile when `company` is requested in `expand` and the company is available.
-      nullable: true
-    PersonExperienceCompanyResponse2:
-      required:
-        - id
-      type: object
-      properties:
-        legalName:
-          type: string
-          description: The legal name of the company
-          nullable: true
-        website:
-          type: string
-          description: The company website URL
-          nullable: true
-        description:
-          type: string
-          description: The company description
-          nullable: true
-        type:
-          $ref: "#/components/schemas/NullableOfCompanyType"
-        foundedYear:
-          type: integer
-          description: The year the company was founded
-          format: int32
-          nullable: true
-        employees:
-          $ref: "#/components/schemas/NullableOfCompanyEmployees"
-        revenue:
-          $ref: "#/components/schemas/NullableOfCompanyRevenue"
-        industries:
-          type: array
-          items:
-            type: string
-          description: The industries associated with the company
-          nullable: true
-        categories:
-          type: array
-          items:
-            $ref: "#/components/schemas/CompanyCategory"
-          description: The categories associated with the company, from most to least specific
-          nullable: true
-        location:
-          $ref: "#/components/schemas/CompanyLocationResponse"
-        socials:
-          $ref: "#/components/schemas/CompanySocialsResponse"
-        updatedAt:
-          type: string
-          description: When the company data was last updated
-          format: date-time
-          nullable: true
-        id:
-          type: string
-          description: The CompanyEnrich ID of the company
-          format: uuid
-        name:
-          type: string
-          description: The company name
-          nullable: true
-        domain:
-          type: string
-          description: The primary company domain
-          nullable: true
-        logoUrl:
-          type: string
-          description: The company logo URL
-          nullable: true
-        industry:
-          type: string
-          description: The company's primary industry
-          nullable: true
-      description: Matched CompanyEnrich advertiser. Request company in expand for the standard company profile.
-      nullable: true
     PersonExperienceResponse:
       required:
         - isCurrent
@@ -11226,7 +11056,82 @@ components:
         department:
           $ref: "#/components/schemas/NullableOfPersonDepartment2"
         company:
-          $ref: "#/components/schemas/PersonExperienceCompanyResponse"
+          required:
+            - id
+          type: object
+          properties:
+            id:
+              type: string
+              description: The CompanyEnrich ID of the company
+              format: uuid
+            name:
+              type: string
+              description: The company name
+              nullable: true
+            legalName:
+              type: string
+              description: The legal name of the company
+              nullable: true
+            domain:
+              type: string
+              description: The primary domain of the company
+              nullable: true
+            website:
+              type: string
+              description: The company website URL
+              nullable: true
+            logoUrl:
+              type: string
+              description: The company logo URL
+              nullable: true
+            description:
+              type: string
+              description: The company description
+              nullable: true
+            type:
+              $ref: "#/components/schemas/NullableOfCompanyType"
+            foundedYear:
+              type: integer
+              description: The year the company was founded
+              format: int32
+              nullable: true
+            employees:
+              $ref: "#/components/schemas/NullableOfCompanyEmployees"
+            reportedEmployees:
+              $ref: "#/components/schemas/NullableOfCompanyEmployees2"
+            revenue:
+              $ref: "#/components/schemas/NullableOfCompanyRevenue"
+            industry:
+              type: string
+              description: The primary industry of the company
+              nullable: true
+            reportedIndustry:
+              type: string
+              description: The industry named on the company's LinkedIn page, as LinkedIn labels it
+              nullable: true
+            industries:
+              type: array
+              items:
+                type: string
+              description: The industries associated with the company
+              nullable: true
+            categories:
+              type: array
+              items:
+                $ref: "#/components/schemas/CompanyCategory"
+              description: The categories associated with the company, from most to least specific
+              nullable: true
+            location:
+              $ref: "#/components/schemas/CompanyLocationResponse"
+            socials:
+              $ref: "#/components/schemas/CompanySocialsResponse"
+            updatedAt:
+              type: string
+              description: When the company data was last updated
+              format: date-time
+              nullable: true
+          description: The matched company associated with the experience. Includes the standard company profile when `company` is requested in `expand` and the company is available.
+          nullable: true
         companyName:
           type: string
           description: The reported company name when no company record was matched
@@ -15153,6 +15058,7 @@ components:
     PersonSearchV2Response:
       required:
         - items
+        - count
       type: object
       properties:
         items:
@@ -15160,6 +15066,10 @@ components:
           items:
             $ref: "#/components/schemas/PersonResponse"
           description: The people returned for this page
+        count:
+          type: integer
+          description: The number of matching people accessible across all pages under the current plan
+          format: int32
         nextCursor:
           type: string
           description: An opaque cursor for the next page. Omitted when there are no more results.
