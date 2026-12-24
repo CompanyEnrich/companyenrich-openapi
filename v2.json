@@ -3338,7 +3338,7 @@
           "Job Postings"
         ],
         "summary": "Search job postings",
-        "description": "A posting is a snapshot of an advertised vacancy. It may have closed since collection.\n\nSearch costs **1 credit per returned posting**. An empty page costs 1 credit.\nThe `company` expansion adds 1 credit per distinct company profile returned on this page.\nThe same company counts again on another page or request. Company summaries are included at no extra cost.\n\nSend {} for all available observations in the default `recommended` order. Job details, a matched\nadvertiser and the advertiser's PageRank give a posting up to one hour of preference at import.\nUnranked postings follow all ranked postings, newest first. Use `sort: \"newest\"` for strict chronological\norder by first observation.\nAll filters apply to the same posting.\nA single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.\nUse `in`, `notIn` and, for tags, `all` for explicit rules. Missing attributes fail inclusions and survive exclusions.\nA company match identifies the advertiser, which can be a recruiter.\n\nSupply the same filters, sort and returned `nextCursor` for the next page. Cursors expire 24 hours after the first page.\nEach page reads the current index and reevaluates company filters. Late imports and changes in matching advertisers can affect later pages.\nRestart the search to see newer postings. At most 1,000 postings are accessible per search.",
+        "description": "A posting is a snapshot of an advertised vacancy. It may have closed since collection.\n\nSearch costs **1 credit per returned posting**. An empty page costs 1 credit.\nThe `company` expansion adds 1 credit per distinct company profile returned on this page.\nThe same company counts again on another page or request. Company summaries are included at no extra cost.\n\nSend {} for all available observations in the default `recommended` order. Job details, a matched\nadvertiser and the advertiser's PageRank give a posting up to one hour of preference at import.\nUnranked postings follow all ranked postings, newest first. Use `sort: \"newest\"` for strict chronological\norder by first observation.\nAll filters apply to the same posting.\nSet `hasApplicationEmail` to true to find postings with an email address for applications.\nFor text, ID and category filters, a single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.\nUse `in`, `notIn` and, for tags, `all` for explicit rules. Missing attributes fail inclusions and survive exclusions.\nA company match identifies the advertiser, which can be a recruiter.\n\nSupply the same filters, sort and returned `nextCursor` for the next page. Cursors expire 24 hours after the first page.\nEach page reads the current index and reevaluates company filters. Late imports and changes in matching advertisers can affect later pages.\nRestart the search to see newer postings. At most 1,000 postings are accessible per search.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -10925,6 +10925,14 @@
             "type": "string",
             "description": "Summary of the candidate requirements",
             "nullable": true
+          },
+          "applicationEmails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Email addresses provided in the posting for submitting an application for this role. Omitted when none were extracted.",
+            "nullable": true
           }
         }
       },
@@ -12829,6 +12837,11 @@
           },
           "basePay": {
             "$ref": "#/components/schemas/JobBasePayFilter"
+          },
+          "hasApplicationEmail": {
+            "type": "boolean",
+            "description": "Use true for postings with an extracted application email address. False includes all postings without a stored address, including older postings that were never checked.",
+            "nullable": true
           }
         },
         "additionalProperties": false,

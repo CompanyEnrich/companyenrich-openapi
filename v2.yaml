@@ -2238,7 +2238,8 @@ paths:
         Unranked postings follow all ranked postings, newest first. Use `sort: "newest"` for strict chronological
         order by first observation.
         All filters apply to the same posting.
-        A single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.
+        Set `hasApplicationEmail` to true to find postings with an email address for applications.
+        For text, ID and category filters, a single value or array matches any alternative, except for technologies, skills and keywords where arrays require every tag.
         Use `in`, `notIn` and, for tags, `all` for explicit rules. Missing attributes fail inclusions and survive exclusions.
         A company match identifies the advertiser, which can be a recruiter.
 
@@ -8196,6 +8197,12 @@ components:
           type: string
           description: Summary of the candidate requirements
           nullable: true
+        applicationEmails:
+          type: array
+          items:
+            type: string
+          description: Email addresses provided in the posting for submitting an application for this role. Omitted when none were extracted.
+          nullable: true
     JobPostingSearchFilter:
       type: object
       properties:
@@ -9855,6 +9862,10 @@ components:
           $ref: "#/components/schemas/JobAmountRangeFilter"
         basePay:
           $ref: "#/components/schemas/JobBasePayFilter"
+        hasApplicationEmail:
+          type: boolean
+          description: Use true for postings with an extracted application email address. False includes all postings without a stored address, including older postings that were never checked.
+          nullable: true
       additionalProperties: false
       description: Conditions applied to the advertised role and its advertiser
       nullable: true
