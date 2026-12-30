@@ -3082,6 +3082,11 @@ components:
           $ref: "#/components/schemas/NullableOfCompanyEmployees2"
         revenue:
           $ref: "#/components/schemas/NullableOfCompanyRevenue"
+        pageRank:
+          type: number
+          description: The PageRank score for the company's domain on a scale of 0 to 10
+          format: float
+          nullable: true
         industry:
           type: string
           description: The primary industry of the company
@@ -3179,6 +3184,11 @@ components:
           $ref: "#/components/schemas/NullableOfCompanyEmployees2"
         revenue:
           $ref: "#/components/schemas/NullableOfCompanyRevenue"
+        pageRank:
+          type: number
+          description: The PageRank score for the company's domain on a scale of 0 to 10
+          format: float
+          nullable: true
         industry:
           type: string
           description: The primary industry of the company
@@ -8129,6 +8139,11 @@ components:
               $ref: "#/components/schemas/NullableOfCompanyEmployees2"
             revenue:
               $ref: "#/components/schemas/NullableOfCompanyRevenue"
+            pageRank:
+              type: number
+              description: The PageRank score for the company's domain on a scale of 0 to 10
+              format: float
+              nullable: true
             industry:
               type: string
               description: The primary industry of the company
@@ -11405,6 +11420,11 @@ components:
               $ref: "#/components/schemas/NullableOfCompanyEmployees2"
             revenue:
               $ref: "#/components/schemas/NullableOfCompanyRevenue"
+            pageRank:
+              type: number
+              description: The PageRank score for the company's domain on a scale of 0 to 10
+              format: float
+              nullable: true
             industry:
               type: string
               description: The primary industry of the company
